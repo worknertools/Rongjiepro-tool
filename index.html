@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>2222</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=600, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pattern Generator - Universal Edition</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.2/p5.js"></script>
+    <script async src="https://docs.opencv.org/4.5.4/opencv.js" onload="cvLoaded()"></script>
+    <style>
+        /* 锁定结构，强化全平台渲染兼容性 */
+        * { -webkit-box-sizing: border-box; -moz-box-sizing: border-box; box-sizing: border-box; outline: none; }
+        body { 
+            background: #888888; color: #999; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            margin: 0; 
+            display: -webkit-flex; display: flex; 
+            -webkit-align-items: center; align-items: center; 
+            -webkit-justify-content: center; justify-content: center; 
+            min-height: 100vh; padding: 30px; 
+        }
+        .main-container { 
+            display: -webkit-flex; display: flex; 
+            gap: 80px; opacity: 0; 
+            -webkit-transition: opacity 0.4s; transition: opacity 0.4s; 
+        }
+        .main-container.ready { opacity: 1; }
+        #canvas-container { line-height: 0; background: #ffffff; -webkit-user-select: none; user-select: none; } 
+        .side-panel { 
+            width: 300px; height: 800px; 
+            display: -webkit-flex; display: flex; 
+            -webkit-flex-direction: column; flex-direction: column; 
+            gap: 15px; 
+        }
+        #grid-preview-box { width: 100%; height: 180px; background: #111; position: relative; overflow: hidden; border: 1px solid #333; }
+        .controls { 
+            display: -webkit-flex; display: flex; 
+            -webkit-flex-direction: column; flex-direction: column; 
+            gap: 10px; margin-top: 30px !important; 
+        }
+        .control-group { 
+            display: -webkit-flex; display: flex; 
+            -webkit-flex-direction: column; flex-direction: column; 
+            gap: 4px; 
+        }
+        
+        .label-row, .control-group label { 
+            display: -webkit-flex; display: flex; 
+            -webkit-justify-content: space-between; justify-content: space-between; 
+            -webkit-align-items: center; align-items: center; 
+            margin-bottom: 2px; width: 100%;
+        }
+        .label-text, label { font-size: 10px; font-weight: bold; color: #555; text-transform: uppercase; }
+        .val-display { color: #555; font-family: "SF Mono", "Roboto Mono", Menlo, Monaco, Consolas, monospace; font-size: 11px; font-weight: bold; }
+
+        .color-ui-wrap { 
+            display: -webkit-flex; display: flex; 
+            -webkit-align-items: center; align-items: center; 
+            gap: 8px; font-size: 10px; color: #555; font-weight: bold; 
+        }
+        .color-picker-custom { 
+            -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border: none; border-radius: 50%; cursor: pointer; 
+            background: none; padding: 0; overflow: hidden;
+        }
+        .color-picker-custom::-webkit-color-swatch-wrapper { padding: 0; }
+        .color-picker-custom::-webkit-color-swatch { border: none; border-radius: 50%; }
+
+        .custom-upload-box { 
+            width: 100%; height: 38px; cursor: pointer; background: #000; border: 1px solid #333; 
+            font-size: 11px; display: -webkit-flex; display: flex; 
+            -webkit-align-items: center; align-items: center; 
+            -webkit-justify-content: center; justify-content: center; 
+            position: relative; color: #777; 
+        }
+        #clear-img { color: #555; font-size: 16px; position: absolute; right: 12px; cursor: pointer; display: none; }
+
+        /* 解决 Safari 下 select 文字居中及外观渲染问题 */
+        select { 
+            -webkit-appearance: none; -moz-appearance: none; appearance: none; 
+            background: #000; border: 1px solid #333; 
+            color: #aaa; font-size: 11px; width: 100%; height: 38px; 
+            padding: 0 12px; border-radius: 0;
+            text-align: center;         
+            text-align-last: center; 
+        }
+        select option { text-align: center; background-color: #000; color: #aaa; }
+
+        input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; background: transparent; height: 14px; cursor: pointer; }
+        input[type="range"]::-webkit-slider-runnable-track { background: #333; height: 1px; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; height: 10px; width: 10px; background: #555; border-radius: 50%; margin-top: -4.5px; }
+        
+        button { 
+            padding: 13px; cursor: pointer; background: #333; color: #aaa; border: 1px solid #444; 
+            font-size: 11px; letter-spacing: 2px; text-transform: uppercase; 
+            -webkit-transition: 0.2s; transition: 0.2s; 
+        }
+        button:hover { background: #444; color: #fff; }
+        .btn-group { 
+            display: -webkit-flex; display: flex; 
+            -webkit-flex-direction: column; flex-direction: column; 
+            gap: 8px; margin-top: auto; 
+        }
+        .save-row { display: -webkit-flex; display: flex; gap: 8px; }
+        .save-row button { -webkit-flex: 1; flex: 1; }
+        .export-group button { background: #000; border-color: #222; }
+    </style>
+</head>
+<body>
+<div class="main-container" id="main-app-container">
+    <div id="canvas-container"></div>
+    <div class="side-panel">
+        <div id="grid-preview-box"></div>
+        <div class="controls">
+            <div class="control-group">
+                <div class="label-row">
+                    <div class="label-text">1. 图像源与色彩 SOURCE</div>
+                    <div class="color-ui-wrap">
+                        <span>FG</span><input type="color" id="dotColor" class="color-picker-custom" value="#000000">
+                        <span>BG</span><input type="color" id="bgColorPicker" class="color-picker-custom" value="#ffffff">
+                    </div>
+                </div>
+                <div class="custom-upload-box" onclick="document.getElementById('imgInput').click()">
+                    <input type="file" id="imgInput" accept="image/png, image/jpeg, image/webp" style="display:none">
+                    <span id="file-name-display">上传素材 (SUPPORT PNG)</span>
+                    <span id="clear-img" onclick="clearImage(event)">✕</span>
+                </div>
+            </div>
+            <div class="control-group"><label>2. 风格模式 STYLE</label><select id="styleSelect"><option value="charcoal">炭笔摩擦 (CHARCOAL)</option><option value="stipple">细腻颗粒 (STIPPLE)</option></select></div>
+            <div class="control-group"><label>3. 晕染范围 SPREAD <span class="val-display" id="val-viscosity">40</span></label><input type="range" id="viscosity" min="5" max="200" value="40"></div>
+            <div class="control-group"><label>4. 炭粉密度 DENSITY <span class="val-display" id="val-density">80</span></label><input type="range" id="density" min="1" max="100" value="80"></div>
+            <div class="control-group"><label>5. 图形缩放 SCALE <span class="val-display" id="val-zoom">85%</span></label><input type="range" id="zoom" min="10" max="200" value="85"></div>
+            <div class="control-group"><label>6. 识别阈值 THRESHOLD <span class="val-display" id="val-threshold">180</span></label><input type="range" id="threshold" min="0" max="255" value="180"></div>
+            <div class="control-group"><label>7. 边缘顺滑 SMOOTH <span class="val-display" id="val-randomness">30</span></label><input type="range" id="randomness" min="1" max="150" value="30"></div>
+            <div class="control-group"><label>8. 形体粗细 WEIGHT <span class="val-display" id="val-outlineWidth">0</span></label><input type="range" id="outlineWidth" min="-50" max="50" value="0"></div>
+        </div>
+        <div class="btn-group">
+            <div class="save-row"><button onclick="randomizeColors()">随机色彩</button></div>
+            <div class="save-row export-group">
+                <button onclick="exportFile('jpg')">JPG</button>
+                <button onclick="exportFile('png')">PNG</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 兼容性全局变量
+let cvReady = false, sourceMat = null, basePolygons = [];
+let rawSourceImg = null, displayBuffer = null, tempCanvas = null;
+let viscositySlider, densitySlider, zoomSlider, thresholdSlider, randomnessSlider, outlineSlider, styleSelect, dotColorPicker, bgColorPicker;
+let globalOffsetX = 0, globalOffsetY = 0;
+let needsRecalc = false, needsRedraw = false, isInteracting = false; 
+
+function cvLoaded() { cvReady = true; }
+
+function setup() {
+    // 强制锁定像素比，解决 Mac Retina 屏模糊和坐标不准问题
+    pixelDensity(1);
+    const cnv = createCanvas(600, 800);
+    cnv.parent('canvas-container');
+    
+    displayBuffer = createGraphics(600, 800);
+    tempCanvas = createGraphics(600, 800);
+    
+    // 获取 UI 元素
+    viscositySlider = select('#viscosity');
+    densitySlider = select('#density');
+    zoomSlider = select('#zoom');
+    thresholdSlider = select('#threshold');
+    randomnessSlider = select('#randomness');
+    outlineSlider = select('#outlineWidth');
+    dotColorPicker = select('#dotColor');
+    bgColorPicker = select('#bgColorPicker');
+    styleSelect = select('#styleSelect');
+
+    const inputs = [viscositySlider, densitySlider, zoomSlider, thresholdSlider, randomnessSlider, outlineSlider, dotColorPicker, bgColorPicker, styleSelect];
+    
+    inputs.forEach(input => {
+        // 使用 input 事件保证 Chrome 和 Safari 均能实时响应滑块变化
+        input.elt.addEventListener('input', () => {
+            isInteracting = true;
+            updateUIDisplay();
+            if (input === thresholdSlider || input === randomnessSlider || input === outlineSlider) needsRecalc = true;
+            else needsRedraw = true;
+        });
+        input.elt.addEventListener('change', () => { 
+            isInteracting = false; 
+            needsRedraw = true; 
+        });
+    });
+
+    select('#imgInput').changed(handleFile);
+    initGridPreview();
+    
+    // 渐显界面，防止样式未加载时的跳动
+    document.getElementById('main-app-container').classList.add('ready');
+}
+
+function updateUIDisplay() {
+    select('#val-viscosity').html(viscositySlider.value());
+    select('#val-density').html(densitySlider.value());
+    select('#val-zoom').html(zoomSlider.value() + "%");
+    select('#val-threshold').html(thresholdSlider.value());
+    select('#val-randomness').html(randomnessSlider.value());
+    select('#val-outlineWidth').html(outlineSlider.value());
+}
+
+function draw() {
+    if (rawSourceImg && (needsRecalc || needsRedraw)) {
+        updateSketch(needsRecalc);
+        needsRecalc = false; needsRedraw = false;
+    }
+    background(136); 
+    push();
+    translate(width/2 + globalOffsetX, height/2 + globalOffsetY);
+    fill(bgColorPicker.value());
+    noStroke();
+    rectMode(CENTER);
+    rect(0, 0, 600, 800);
+    if (displayBuffer) {
+        imageMode(CENTER);
+        image(displayBuffer, 0, 0);
+    }
+    pop();
+}
+
+function handleFile(e) {
+    if (e.target.files && e.target.files[0]) {
+        let reader = new FileReader();
+        reader.onload = (ev) => {
+            loadImage(ev.target.result, (loaded) => {
+                rawSourceImg = loaded;
+                if(sourceMat) sourceMat.delete();
+                
+                // 确保 OpenCV 环境就绪
+                if (typeof cv !== 'undefined' && cv.imread) {
+                    let tempC = document.createElement('canvas');
+                    tempC.width = loaded.width; tempC.height = loaded.height;
+                    let ctx = tempC.getContext('2d');
+                    ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, tempC.width, tempC.height);
+                    ctx.drawImage(loaded.canvas || loaded.elt, 0, 0);
+                    sourceMat = cv.imread(tempC);
+                    updateSketch(true);
+                }
+                
+                let fileName = e.target.files[0].name;
+                select('#file-name-display').html(fileName.length > 10 ? fileName.substring(0, 10) + ".." : fileName);
+                document.getElementById('clear-img').style.display = 'block';
+            });
+        };
+        reader.readAsDataURL(e.target.files[0]);
+    }
+}
+
+function updateSketch(recalc = true) {
+    if (!cvReady || !sourceMat || typeof cv === 'undefined' || !cv.Mat) return;
+    if (recalc) {
+        let thresh = parseInt(thresholdSlider.value()), eps = parseFloat(randomnessSlider.value()), dilateVal = parseInt(outlineSlider.value());
+        let gray = new cv.Mat(); cv.cvtColor(sourceMat, gray, cv.COLOR_RGBA2GRAY);
+        let resized = new cv.Mat(), aspect = 600 / 800;
+        let sw = sourceMat.cols, sh = sourceMat.rows;
+        let cropW = (sw/sh > aspect) ? sh * aspect : sw, cropH = (sw/sh > aspect) ? sh : sw / aspect;
+        let rect = new cv.Rect((sw - cropW)/2, (sh - cropH)/2, cropW, cropH);
+        let cropped = gray.roi(rect);
+        cv.resize(cropped, resized, new cv.Size(600, 800));
+        let binary = new cv.Mat();
+        cv.threshold(resized, binary, thresh, 255, cv.THRESH_BINARY_INV);
+        if (dilateVal !== 0) {
+            let k = Math.abs(dilateVal);
+            let kernel = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(k, k));
+            if (dilateVal > 0) cv.dilate(binary, binary, kernel); else cv.erode(binary, binary, kernel);
+            kernel.delete();
+        }
+        let contours = new cv.MatVector(), hierarchy = new cv.Mat();
+        cv.findContours(binary, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+        let nextPolygons = [];
+        for (let i = 0; i < contours.size(); ++i) {
+            let cnt = contours.get(i); if (cv.contourArea(cnt) < 40) { cnt.delete(); continue; }
+            let approx = new cv.Mat(); cv.approxPolyDP(cnt, approx, eps, true);
+            let pts = [];
+            for (let j = 0; j < approx.rows; ++j) pts.push({ x: approx.data32S[j * 2], y: approx.data32S[j * 2 + 1] });
+            nextPolygons.push(pts); approx.delete(); cnt.delete();
+        }
+        basePolygons = nextPolygons;
+        gray.delete(); cropped.delete(); resized.delete(); binary.delete(); contours.delete(); hierarchy.delete();
+    }
+    renderCore(tempCanvas, 1, false);
+    displayBuffer.drawingContext.globalCompositeOperation = 'copy';
+    displayBuffer.image(tempCanvas, 0, 0);
+    displayBuffer.drawingContext.globalCompositeOperation = 'source-over';
+}
+
+function renderCore(target, scale, isPNG) {
+    if (isPNG) target.clear(); else target.background(bgColorPicker.value());
+    randomSeed(100); 
+    let ctx = target.drawingContext;
+    let bSize = parseFloat(viscositySlider.value()) * scale;
+    let dens = parseInt(densitySlider.value());
+    let gScale = parseFloat(zoomSlider.value()) / 100;
+    let rgb = color(dotColorPicker.value());
+    let r = red(rgb), g = green(rgb), b = blue(rgb);
+
+    // 交互时降低采样频率以保证 Safari 流畅度
+    const interactiveStep = isInteracting ? 4.5 : 1.0; 
+    const pCountMult = isInteracting ? 0.4 : 1.0;
+
+    target.push();
+    target.translate(target.width/2, target.height/2);
+    target.scale(gScale);
+    target.translate(-target.width/2, -target.height/2);
+
+    basePolygons.forEach(poly => {
+        if (poly.length < 3) return;
+        const pts = poly.map(p => ({ x: p.x * scale, y: p.y * scale }));
+        ctx.save(); 
+        ctx.beginPath();
+        ctx.moveTo((pts[pts.length-1].x + pts[0].x)/2, (pts[pts.length-1].y + pts[0].y)/2);
+        for (let i = 0; i < pts.length; i++) {
+            let p1 = pts[i], p2 = pts[(i+1)%pts.length];
+            ctx.quadraticCurveTo(p1.x, p1.y, (p1.x+p2.x)/2, (p1.y+p2.y)/2);
+        }
+        ctx.closePath(); 
+        ctx.clip();
+
+        const drawGrainLayer = (a, spread, countFactor) => {
+            ctx.fillStyle = "rgba("+r+","+g+","+b+","+a+")"; 
+            ctx.beginPath();
+            let pCount = Math.max(1, Math.ceil(dens * 0.7 * countFactor * pCountMult)); 
+            let stepBase = 5.0 * interactiveStep; 
+            for (let i = 0; i < pts.length; i++) {
+                let p1 = pts[i], p2 = pts[(i+1)%pts.length], p0 = pts[i === 0 ? pts.length - 1 : i - 1];
+                let sx = (p0.x + p1.x) / 2, sy = (p0.y + p1.y) / 2, ex = (p1.x + p2.x) / 2, ey = (p1.y + p2.y) / 2;
+                let dist = Math.hypot(ex - sx, ey - sy);
+                let step = Math.max(0.15, stepBase / (dist || 1)); 
+                for (let t = 0; t < 1; t += step) {
+                    let t_inv = 1 - t, cx = t_inv * t_inv * sx + 2 * t_inv * t * p1.x + t * t * ex, cy = t_inv * t_inv * sy + 2 * t_inv * t * p1.y + t * t * ey;
+                    for (let j = 0; j < pCount; j++) {
+                        let rr = Math.pow(random(), 1.4) * bSize * spread;
+                        let aa = random() * 6.2831;
+                        let vx = cx + Math.cos(aa) * rr, vy = cy + Math.sin(aa) * rr;
+                        let s = (random() * 2.0 + 0.6) * scale;
+                        ctx.moveTo(vx, vy); 
+                        ctx.arc(vx, vy, s/2, 0, 6.2831); 
+                    }
+                }
+            }
+            ctx.fill();
+        };
+
+        drawGrainLayer(0.95, 0.35, 1.5); 
+        if(!isInteracting) {
+            drawGrainLayer(0.6, 0.85, 0.8); 
+            drawGrainLayer(0.2, 1.4, 0.4); 
+        }
+        ctx.restore();
+    });
+    target.pop();
+}
+
+function randomizeColors() {
+    const randomHex = () => '#' + Math.floor(Math.random()*16777215).toString(16).padStart(6, '0');
+    dotColorPicker.value(randomHex());
+    bgColorPicker.value(randomHex());
+    needsRedraw = true;
+}
+
+function exportFile(fmt) {
+    const exportW = 3508, exportH = 4677; 
+    const exportScale = exportW / 600; 
+    let hiRes = createGraphics(exportW, exportH);
+    renderCore(hiRes, exportScale, fmt === 'png');
+    save(hiRes, "Pattern_" + Date.now() + "." + fmt);
+    // 必须手动移除以释放 Safari 的 Canvas 内存限制
+    setTimeout(() => hiRes.remove(), 100);
+}
+
+function clearImage(e) {
+    if(e) e.stopPropagation(); 
+    document.getElementById('imgInput').value = "";
+    if(sourceMat) { sourceMat.delete(); sourceMat = null; }
+    rawSourceImg = null; basePolygons = [];
+    displayBuffer.background(255); tempCanvas.clear();
+    select('#file-name-display').html("上传素材 (SUPPORT PNG)"); 
+    document.getElementById('clear-img').style.display = 'none';
+    needsRedraw = true;
+}
+
+function initGridPreview() {
+    new p5((p) => {
+        let drg = false;
+        p.setup = () => {
+            const previewCnv = p.createCanvas(300, 180);
+            previewCnv.parent('grid-preview-box');
+            p.pixelDensity(1);
+        };
+        p.mousePressed = () => { if (p.mouseX>0 && p.mouseX<300 && p.mouseY>0 && p.mouseY<180) drg = true; };
+        p.mouseReleased = () => drg = false;
+        p.draw = () => {
+            if (drg) { 
+                globalOffsetX += (p.mouseX - p.pmouseX)*2; 
+                globalOffsetY += (p.mouseY - p.pmouseY)*4.4; 
+                needsRedraw = true; 
+            }
+            p.background("#111"); 
+            if (rawSourceImg) { 
+                p.push(); p.imageMode(p.CENTER); 
+                let s = (180 / rawSourceImg.height) * 0.8;
+                p.translate(150 + (globalOffsetX * 0.5), 90 + (globalOffsetY * 0.225)); 
+                p.image(rawSourceImg, 0, 0, rawSourceImg.width * s, rawSourceImg.height * s); 
+                p.pop(); 
+            }
+            p.noStroke(); p.fill("#555"); p.textSize(10); p.textAlign(p.CENTER, p.CENTER);
+            if(!rawSourceImg) p.text("IMAGE PREVIEW", p.width/2, p.height/2);
+        };
+    });
+}
+</script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
